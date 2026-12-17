@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trame de points</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23111'/><g stroke='%23bbb' fill='%23bbb'><circle cx='10' cy='10' r='5' fill='none'/><circle cx='22' cy='10' r='5'/><circle cx='10' cy='22' r='5'/><circle cx='22' cy='22' r='5'/></g></svg>">
+<style>
+:root{color-scheme:dark;--bg:#0e0e0f;--panel:#171718;--line:#2c2c2e;--text:#ececec;--dim:#a0a0a4;--on:#ececec}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 320px;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{position:relative;display:grid;place-items:center;padding:24px;min-width:0;min-height:0;overflow:hidden}
+#view{display:block;max-width:100%;max-height:calc(100dvh - 48px);touch-action:none}
+#view.brush{cursor:none}
+#cursor{position:fixed;border:1px solid #fff;outline:1px solid #0008;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+main.drop::after{content:"Dépose l'image";position:absolute;inset:12px;display:grid;place-items:center;border:1px dashed var(--text);background:#000b;font-size:18px}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:20px}
+h1{font-size:16px;font-weight:600;margin:0 0 14px}
+section{border-top:1px solid var(--line);padding:16px 0}
+h2{font-size:13px;font-weight:600;margin:0 0 10px}
+label.r{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:10px 0;color:var(--dim)}
+label.r output{color:var(--text);font-variant-numeric:tabular-nums}
+label.r input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--on)}
+label.c{display:flex;justify-content:space-between;align-items:center;margin:10px 0;color:var(--dim)}
+label.c input[type=checkbox]{width:18px;height:18px;accent-color:var(--on)}
+button,select{font:inherit;color:var(--text);background:#242426;border:1px solid #3a3a3d;border-radius:6px;padding:8px 10px;min-height:36px;cursor:pointer}
+button:hover{background:#303033}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--on);color:#111;border-color:var(--on);font-weight:600}
+button[aria-pressed=true]{background:var(--on);color:#111;border-color:var(--on)}
+:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.stack{display:grid;gap:6px}
+p{margin:8px 0 0;color:var(--dim);font-size:13px}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:45dvh minmax(0,1fr)}main{padding:10px}#view{max-height:calc(45dvh - 20px)}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<main id="stage"><canvas id="view" aria-label="Aperçu de l'image tramée"></canvas><div id="cursor" hidden></div></main>
+<aside>
+  <h1>Trame de points</h1>
+  <div class="stack">
+    <button class="main" id="open">Choisir une image</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <p id="msg" role="status" style="margin:0">Ou glisse / colle une image. Elle reste sur ton ordinateur.</p>
+  </div>
+
+  <section style="margin-top:16px">
+    <h2>Où vont les points</h2>
+    <select id="zone" aria-label="Zone automatique" style="width:100%">
+      <option value="dark">Dans les ombres</option>
+      <option value="light">Dans les lumières</option>
+      <option value="edge">Sur les contours</option>
+      <option value="all">Partout</option>
+      <option value="none">Nulle part (pinceau seul)</option>
+    </select>
+    <label class="r">Étendue<output></output><input type="range" id="extent" min="1" max="100" data-u=" %"></label>
+    <label class="r">Groupes conservés<output></output><input type="range" id="groups" min="1" max="20"></label>
+    <div class="row" role="group" aria-label="Pinceau">
+      <button data-brush="1" aria-pressed="false">Ajouter</button>
+      <button data-brush="-1" aria-pressed="false">Effacer</button>
+      <button id="undo" disabled>Annuler</button>
+    </div>
+    <label class="r">Taille du pinceau<output></output><input type="range" id="brush" min="2" max="40" data-u=" %"></label>
+  </section>
+
+  <section>
+    <h2>Grille</h2>
+    <label class="r">Espacement<output></output><input type="range" id="pitch" min="0.8" max="8" step="0.1" data-u=" %"></label>
+    <label class="r">Diamètre des points<output></output><input type="range" id="size" min="10" max="100" data-u=" %"></label>
+    <label class="r">Taille selon la lumière<output></output><input type="range" id="vary" min="0" max="100" data-u=" %"></label>
+    <label class="r">Décalage des blocs<output></output><input type="range" id="shift" min="0" max="50" data-u=" %"></label>
+    <label class="r">Position horizontale<output></output><input type="range" id="ox" min="0" max="100" data-u=" %"></label>
+    <label class="r">Position verticale<output></output><input type="range" id="oy" min="0" max="100" data-u=" %"></label>
+    <button id="seed" style="width:100%">Autre répartition des blocs</button>
+  </section>
+
+  <section>
+    <h2>Rendu</h2>
+    <select id="blend" aria-label="Mode de fusion" style="width:100%">
+      <option value="soft-light">Lumière tamisée (référence)</option>
+      <option value="overlay">Incrustation</option>
+      <option value="color-dodge">Densité couleur -</option>
+      <option value="screen">Superposition</option>
+      <option value="difference">Différence</option>
+      <option value="source-over">Normal</option>
+    </select>
+    <label class="r">Remplissage<output></output><input type="range" id="fill" min="0" max="100" data-u=" %"></label>
+    <label class="r">Contour<output></output><input type="range" id="stroke" min="0" max="100" data-u=" %"></label>
+    <label class="r">Épaisseur du contour<output></output><input type="range" id="width" min="1" max="20" data-u=" %"></label>
+    <label class="c">Couleur<input type="color" id="color"></label>
+    <label class="c">Photo en noir et blanc<input type="checkbox" id="bw"></label>
+  </section>
+
+  <section>
+    <h2>Export</h2>
+    <div class="stack">
+      <button class="main" id="png">Image finale (PNG)</button>
+      <div class="row"><button id="dots">Points seuls (PNG)</button><button id="svg">Points seuls (SVG)</button></div>
+    </div>
+    <p>Les points seuls sont exportés en blanc plein, sur deux calques dans le SVG : mets « remplissage » en Lumière tamisée et « contour » en Normal.</p>
+  </section>
+  <section class="row"><button id="compare">Maintenir : original</button><button id="reset">Réglages d'origine</button></section>
+</aside>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DEFAULTS = {zone:"dark",extent:22,groups:2,brush:10,pitch:2.6,size:58,vary:0,shift:33,ox:50,oy:50,
+  blend:"soft-light",fill:100,stroke:20,width:6,color:"#ffffff",bw:false};
+const P = {...DEFAULTS};
+const PREVIEW = 1600, ANALYSIS = 480, MAX_SIDE = 12000;
+
+let photo = null, name = "image", W = 0, H = 0;      // full-size source
+let base = null, baseKey = "";                       // cached preview-size photo
+let aw = 0, ah = 0, lum, edge, mask, history = [];   // low-res analysis + brush mask (1 add, -1 erase)
+let seed = 1, brush = 0, comparing = false, queued = false;
+
+/* ---------- geometry: everything is expressed in full-size pixels ---------- */
+function hash(n){ const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }
+
+function boxMean(src, x0, y0, x1, y1){
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+  x1 = Math.min(aw, Math.max(x0 + 1, Math.ceil(x1))); y1 = Math.min(ah, Math.max(y0 + 1, Math.ceil(y1)));
+  let s = 0, n = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++){ s += src[y * aw + x]; n++; }
+  return n ? s / n : 0;
+}
+
+function computeDots(){
+  const pitch = Math.sqrt(W * H) * P.pitch / 100, rowH = pitch * 0.95, k = aw / W;
+  const cols = Math.ceil(W / pitch) + 2, rows = Math.ceil(H / rowH) + 4, cells = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++){
+    // blocks of 7 columns slide vertically; rows go in slightly tighter pairs, as on the reference
+    const slide = (hash(Math.floor(i / 7)) * 2 - 1) * P.shift / 100;
+    const x = (i - 1 + P.ox / 100) * pitch;
+    const y = (j - 2 + P.oy / 100 + slide - (j % 2 ? 0.04 : 0)) * rowH;
+    const inside = x > -pitch / 2 && y > -pitch / 2 && x < W + pitch / 2 && y < H + pitch / 2;
+    const h = pitch / 2, l = inside ? boxMean(lum, (x - h) * k, (y - h) * k, (x + h) * k, (y + h) * k) : 0;
+    cells.push({x, y, l, inside, on:false});
+  }
+  const live = cells.filter(c => c.inside);
+
+  if (P.zone === "all") live.forEach(c => c.on = true);
+  else if (P.zone !== "none"){
+    const h = pitch / 2;
+    for (const c of live) c.score = P.zone === "dark" ? -c.l : P.zone === "light" ? c.l
+      : boxMean(edge, (c.x - h) * k, (c.y - h) * k, (c.x + h) * k, (c.y + h) * k);
+    const n = Math.round(live.length * P.extent / 100);
+    [...live].sort((a, b) => b.score - a.score).slice(0, n).forEach(c => c.on = true);
+    // keep only the largest connected groups
+    const seen = new Uint8Array(cells.length), groups = [];
+    for (let s = 0; s < cells.length; s++){
+      if (!cells[s].on || seen[s]) continue;
+      const g = [s]; seen[s] = 1;
+      for (let q = 0; q < g.length; q++){
+        const c = g[q], i = c % cols;
+        for (const m of [i ? c - 1 : -1, i < cols - 1 ? c + 1 : -1, c - cols, c + cols])
+          if (m >= 0 && m < cells.length && cells[m].on && !seen[m]){ seen[m] = 1; g.push(m); }
+      }
+      groups.push(g);
+    }
+    if (P.groups < 20) groups.sort((a, b) => b.length - a.length).slice(P.groups).forEach(g => g.forEach(c => cells[c].on = false));
+  }
+
+  const r = pitch * P.size / 200, v = P.vary / 100, out = [];
+  for (const c of live){
+    const mx = Math.min(aw - 1, Math.max(0, Math.floor(c.x * k))), my = Math.min(ah - 1, Math.max(0, Math.floor(c.y * k)));
+    const m = mask[my * aw + mx];
+    if (m < 0 || !(c.on || m > 0)) continue;
+    const rr = r * (1 - v + v * Math.sqrt(c.l / 255) * 1.4);
+    if (rr > 0.2) out.push({x: c.x, y: c.y, r: rr});
+  }
+  return {dots: out, line: pitch * P.size / 100 * P.width / 100};
+}
+
+/* ---------- drawing ---------- */
+function drawPhoto(ctx, w, h){
+  ctx.filter = "none";
+  ctx.drawImage(photo, 0, 0, w, h);
+  if (P.bw){ // composite rather than ctx.filter, which Safari lacks
+    ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, w, h);
+    // the saturation blend also paints transparent areas: cut them back out
+    ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(photo, 0, 0, w, h);
+    ctx.globalCompositeOperation = "source-over";
+  }
+}
+function drawDots(ctx, s, {dots, line}, blend){
+  ctx.save(); ctx.scale(s, s);
+  ctx.globalCompositeOperation = blend; ctx.fillStyle = P.color; ctx.globalAlpha = P.fill / 100;
+  ctx.beginPath();
+  for (const d of dots){ ctx.moveTo(d.x + d.r, d.y); ctx.arc(d.x, d.y, d.r, 0, 7); }
+  ctx.fill();
+  if (P.stroke){
+    ctx.globalCompositeOperation = "source-over"; ctx.strokeStyle = P.color; ctx.globalAlpha = P.stroke / 100; ctx.lineWidth = line;
+    ctx.beginPath();
+    for (const d of dots){ const r = Math.max(0, d.r - line / 2); ctx.moveTo(d.x + r, d.y); ctx.arc(d.x, d.y, r, 0, 7); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function render(){
+  queued = false;
+  if (!photo) return;
+  const v = $("view"), s = Math.min(1, PREVIEW / Math.max(W, H)), w = Math.round(W * s), h = Math.round(H * s);
+  if (v.width !== w || v.height !== h){ v.width = w; v.height = h; baseKey = ""; }
+  if (baseKey !== "k" + P.bw){
+    base = canvas(w, h); drawPhoto(base.getContext("2d"), w, h); baseKey = "k" + P.bw;
+  }
+  const ctx = v.getContext("2d");
+  ctx.clearRect(0, 0, w, h); ctx.drawImage(base, 0, 0);
+  if (!comparing) drawDots(ctx, s, computeDots(), P.blend);
+}
+function update(){ if (!queued){ queued = true; requestAnimationFrame(render); } }
+function canvas(w, h){ const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+/* ---------- image loading ---------- */
+function setPhoto(img, w, h, n){
+  const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+  photo = img; W = Math.round(w * k); H = Math.round(h * k); name = n; baseKey = "";
+  const s = Math.min(1, ANALYSIS / Math.max(W, H));
+  aw = Math.max(1, Math.round(W * s)); ah = Math.max(1, Math.round(H * s));
+  const ctx = canvas(aw, ah).getContext("2d", {willReadFrequently:true});
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, aw, ah);
+  ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, 0, 0, aw, ah);
+  const d = ctx.getImageData(0, 0, aw, ah).data;
+  lum = new Float32Array(aw * ah); edge = new Float32Array(aw * ah); mask = new Int8Array(aw * ah);
+  for (let i = 0; i < lum.length; i++) lum[i] = .2126 * d[i*4] + .7152 * d[i*4+1] + .0722 * d[i*4+2];
+  for (let y = 1; y < ah - 1; y++) for (let x = 1; x < aw - 1; x++){
+    const i = y * aw + x; edge[i] = Math.hypot(lum[i+1] - lum[i-1], lum[i+aw] - lum[i-aw]);
+  }
+  history = []; $("undo").disabled = true;
+  update();
+}
+function load(file){
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => { setPhoto(img, img.naturalWidth || 1000, img.naturalHeight || 1000, (file.name || "image").replace(/\.[^.]+$/, ""));
+    $("msg").textContent = `${W} × ${H} px`; URL.revokeObjectURL(url); };
+  img.onerror = () => { $("msg").textContent = "Image illisible par ce navigateur. Essaie en JPG ou PNG."; URL.revokeObjectURL(url); };
+  img.src = url;
+}
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { load(e.target.files[0]); e.target.value = ""; };
+let depth = 0;
+addEventListener("dragenter", e => { e.preventDefault(); depth++; $("stage").classList.add("drop"); });
+addEventListener("dragleave", () => { if (--depth <= 0){ depth = 0; $("stage").classList.remove("drop"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); depth = 0; $("stage").classList.remove("drop"); load(e.dataTransfer.files[0]); });
+addEventListener("paste", e => load([...e.clipboardData.files].find(f => f.type.startsWith("image/"))));
+
+/* ---------- controls ---------- */
+function syncControls(){
+  for (const id in DEFAULTS){
+    const el = $(id);
+    if (el.type === "checkbox") el.checked = P[id]; else el.value = P[id];
+    label(el);
+  }
+}
+function label(el){
+  const o = el.parentElement.querySelector("output");
+  if (o) o.textContent = el.id === "groups" && +el.value === 20 ? "Tous" : el.value.replace(".", ",") + (el.dataset.u || "");
+}
+for (const id in DEFAULTS) $(id).addEventListener("input", e => {
+  const el = e.target;
+  P[id] = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
+  label(el); update();
+});
+$("seed").onclick = () => { seed++; if (!P.shift){ P.shift = DEFAULTS.shift; syncControls(); } update(); };
+$("reset").onclick = () => { Object.assign(P, DEFAULTS); seed = 1; syncControls(); update(); };
+const cmp = on => () => { if (comparing !== on){ comparing = on; update(); } };
+$("compare").onpointerdown = cmp(true);
+for (const t of ["pointerup", "pointercancel", "blur"]) addEventListener(t, cmp(false));
+$("compare").onkeydown = e => { if (e.key === " " || e.key === "Enter") cmp(true)(); };
+$("compare").onkeyup = cmp(false);
+
+/* ---------- brush ---------- */
+const view = $("view"), cur = $("cursor");
+document.querySelectorAll("[data-brush]").forEach(b => b.onclick = () => {
+  brush = brush === +b.dataset.brush ? 0 : +b.dataset.brush;
+  document.querySelectorAll("[data-brush]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.brush === brush));
+  view.classList.toggle("brush", !!brush); cur.hidden = true;
+});
+let last = null;
+function stamp(e){
+  const b = view.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * aw, y = (e.clientY - b.top) / b.height * ah;
+  const r = Math.max(aw, ah) * P.brush / 200, from = last || {x, y};
+  const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / (r / 2)));
+  for (let t = 1; t <= n; t++){
+    const cx = from.x + (x - from.x) * t / n, cy = from.y + (y - from.y) * t / n;
+    for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(ah - 1, cy + r); j++)
+      for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(aw - 1, cx + r); i++)
+        if (Math.hypot(i + .5 - cx, j + .5 - cy) <= r) mask[j * aw + i] = brush;
+  }
+  last = {x, y}; update();
+}
+view.addEventListener("pointerdown", e => {
+  if (!brush || e.button) return;
+  view.setPointerCapture(e.pointerId);
+  history.push(mask.slice()); if (history.length > 50) history.shift();
+  $("undo").disabled = false; last = null; stamp(e);
+});
+view.addEventListener("pointermove", e => {
+  if (!brush) return;
+  const b = view.getBoundingClientRect(), d = Math.max(b.width, b.height) * P.brush / 100;
+  cur.hidden = false; cur.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;width:${d}px;height:${d}px`;
+  if (last) stamp(e);
+});
+for (const t of ["pointerup", "pointercancel"]) view.addEventListener(t, () => last = null);
+view.addEventListener("pointerleave", () => { if (!last) cur.hidden = true; });
+function undo(){ if (history.length){ mask = history.pop(); $("undo").disabled = !history.length; update(); } }
+$("undo").onclick = undo;
+addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "z"){ e.preventDefault(); undo(); } });
+
+/* ---------- export ---------- */
+function save(blob, suffix){
+  if (!blob){ $("msg").textContent = "Export impossible : image trop grande pour ce navigateur."; return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name + suffix; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+$("png").onclick = () => { const c = canvas(W, H), x = c.getContext("2d"); drawPhoto(x, W, H); drawDots(x, 1, computeDots(), P.blend); c.toBlob(b => save(b, "-trame.png")); };
+$("dots").onclick = () => { const c = canvas(W, H); drawDots(c.getContext("2d"), 1, computeDots(), "source-over"); c.toBlob(b => save(b, "-points.png")); };
+function svgText(){
+  const {dots, line} = computeDots(), f = n => +n.toFixed(2);
+  const ring = r => dots.map(d => `<circle cx="${f(d.x)}" cy="${f(d.y)}" r="${f(r(d))}"/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
+    + `<g id="remplissage" fill="${P.color}" fill-opacity="${P.fill / 100}">${ring(d => d.r)}</g>`
+    + `<g id="contour" fill="none" stroke="${P.color}" stroke-opacity="${P.stroke / 100}" stroke-width="${f(line)}">${ring(d => Math.max(0, d.r - line / 2))}</g></svg>`;
+}
+$("svg").onclick = () => save(new Blob([svgText()], {type:"image/svg+xml"}), "-points.svg");
+
+/* ---------- demo image, so the page is never empty ---------- */
+function demo(){
+  const w = 1200, h = 1500, c = canvas(w, h), x = c.getContext("2d");
+  x.fillStyle = "#0c0c0c"; x.fillRect(0, 0, w, h);
+  const blob = (cx, cy, r, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, `rgba(225,225,225,${a})`); g.addColorStop(.55, `rgba(190,190,190,${a * .8})`); g.addColorStop(1, "rgba(120,120,120,0)");
+    x.fillStyle = g; x.fillRect(0, 0, w, h); };
+  blob(1000, 420, 620, 1); blob(820, 820, 420, .9); blob(120, 160, 560, .9); blob(520, 1420, 420, .35);
+  const d = x.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4){ const n = (Math.random() - .5) * 26; d.data[i] += n; d.data[i+1] += n; d.data[i+2] += n; }
+  x.putImageData(d, 0, 0); setPhoto(c, w, h, "demo");
+}
+syncControls(); demo();
+</script>
+</body>
+</html>

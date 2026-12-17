@@ -2,83 +2,117 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Trame de points</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23111'/><g stroke='%23bbb' fill='%23bbb'><circle cx='10' cy='10' r='5' fill='none'/><circle cx='22' cy='10' r='5'/><circle cx='10' cy='22' r='5'/><circle cx='22' cy='22' r='5'/></g></svg>">
+<meta name="theme-color" content="#0e0e0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trame">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
 <style>
 :root{color-scheme:dark;--bg:#0e0e0f;--panel:#171718;--line:#2c2c2e;--text:#ececec;--dim:#a0a0a4;--on:#ececec}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 320px;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{position:relative;display:grid;place-items:center;padding:24px;min-width:0;min-height:0;overflow:hidden}
-#view{display:block;max-width:100%;max-height:calc(100dvh - 48px);touch-action:none}
+html,body{overscroll-behavior:none}
+body{margin:0;height:100dvh;display:grid;grid-template:"header" auto "main" minmax(0,1fr) "panel" auto "tabs" auto/minmax(0,1fr);
+  background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{grid-area:header;display:flex;gap:6px;padding:calc(env(safe-area-inset-top) + 8px) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+header button{flex:1}
+header button.main{flex:1.4}
+main{grid-area:main;position:relative;display:grid;place-items:center;padding:4px 12px;min-width:0;min-height:0;overflow:hidden}
+#view{position:absolute;inset:0;margin:auto;max-width:calc(100% - 24px);max-height:calc(100% - 28px);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #view.brush{cursor:none}
 #cursor{position:fixed;border:1px solid #fff;outline:1px solid #0008;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+#msg{position:absolute;left:12px;right:12px;bottom:6px;margin:0;text-align:center;font-size:12px;color:var(--dim);pointer-events:none}
 main.drop::after{content:"Dépose l'image";position:absolute;inset:12px;display:grid;place-items:center;border:1px dashed var(--text);background:#000b;font-size:18px}
-aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:20px}
-h1{font-size:16px;font-weight:600;margin:0 0 14px}
-section{border-top:1px solid var(--line);padding:16px 0}
-h2{font-size:13px;font-weight:600;margin:0 0 10px}
-label.r{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:10px 0;color:var(--dim)}
+aside{grid-area:panel;background:var(--panel);border-top:1px solid var(--line);overflow-y:auto;max-height:40dvh;padding:4px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+body:not([data-tab=zone]) [data-tab=zone],body:not([data-tab=grille]) [data-tab=grille],
+body:not([data-tab=rendu]) [data-tab=rendu],body:not([data-tab=export]) [data-tab=export]{display:none}
+nav{grid-area:tabs;display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;color:var(--dim);min-height:50px;font-size:14px}
+nav button[aria-selected=true]{color:var(--text);box-shadow:inset 0 2px 0 var(--on)}
+h1,h2{display:none}
+section{padding:6px 0}
+label.r{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:6px 0;color:var(--dim)}
 label.r output{color:var(--text);font-variant-numeric:tabular-nums}
-label.r input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--on)}
-label.c{display:flex;justify-content:space-between;align-items:center;margin:10px 0;color:var(--dim)}
-label.c input[type=checkbox]{width:18px;height:18px;accent-color:var(--on)}
-button,select{font:inherit;color:var(--text);background:#242426;border:1px solid #3a3a3d;border-radius:6px;padding:8px 10px;min-height:36px;cursor:pointer}
-button:hover{background:#303033}
+label.r input{grid-column:1/-1}
+label.c{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--dim)}
+label.c input[type=checkbox]{width:22px;height:22px;accent-color:var(--on)}
+input[type=color]{width:52px;height:34px;border:1px solid #3a3a3d;border-radius:6px;background:none;padding:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;background:none}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#3a3a3d}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#3a3a3d}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:var(--on);border:0}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--on);border:0}
+button,select{font:inherit;color:var(--text);background:#242426;border:1px solid #3a3a3d;border-radius:8px;padding:8px 10px;min-height:44px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+select{width:100%;margin:6px 0}
 button:disabled{opacity:.4;cursor:default}
 button.main{background:var(--on);color:#111;border-color:var(--on);font-weight:600}
 button[aria-pressed=true]{background:var(--on);color:#111;border-color:var(--on)}
 :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
-.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1 1 auto}
-.stack{display:grid;gap:6px}
-p{margin:8px 0 0;color:var(--dim);font-size:13px}
-@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:45dvh minmax(0,1fr)}main{padding:10px}#view{max-height:calc(45dvh - 20px)}aside{border-left:0;border-top:1px solid var(--line)}}
+.row{display:flex;gap:6px;margin:6px 0}.row>*{flex:1 1 0}
+.stack{display:grid;gap:6px;margin:6px 0}
+p{margin:8px 0;color:var(--dim);font-size:13px}
+@media(hover:hover){button:not(:disabled):hover{filter:brightness(1.2)}}
+/* larger screens: photo on the left, every setting visible in a sidebar */
+@media(min-width:900px){
+  body{grid-template:"main header" auto "main panel" minmax(0,1fr)/minmax(0,1fr) 340px;font-size:14px}
+  header{padding:20px 20px 12px;background:var(--panel);border-left:1px solid var(--line)}
+  #view{max-width:calc(100% - 48px);max-height:calc(100% - 48px)}
+  aside{max-height:none;border-top:0;border-left:1px solid var(--line);padding:0 20px 20px}
+  nav{display:none}
+  body [data-tab]{display:block!important}
+  h2{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+  section{border-top:1px solid var(--line);padding:14px 0}
+  button,select{min-height:38px}
+}
 </style>
 </head>
-<body>
-<main id="stage"><canvas id="view" aria-label="Aperçu de l'image tramée"></canvas><div id="cursor" hidden></div></main>
+<body data-tab="zone">
+<header>
+  <button class="main" id="open">Photo</button>
+  <button id="compare" title="Maintenir pour voir la photo sans trame">Avant</button>
+  <button id="undo" disabled>Annuler</button>
+  <input type="file" id="file" accept="image/*" hidden>
+</header>
+<main id="stage"><canvas id="view" aria-label="Aperçu de l'image tramée"></canvas><div id="cursor" hidden></div><p id="msg" role="status"></p></main>
 <aside>
-  <h1>Trame de points</h1>
-  <div class="stack">
-    <button class="main" id="open">Choisir une image</button>
-    <input type="file" id="file" accept="image/*" hidden>
-    <p id="msg" role="status" style="margin:0">Ou glisse / colle une image. Elle reste sur ton ordinateur.</p>
-  </div>
-
-  <section style="margin-top:16px">
+  <section data-tab="zone">
     <h2>Où vont les points</h2>
-    <select id="zone" aria-label="Zone automatique" style="width:100%">
+    <select id="zone" aria-label="Zone automatique">
       <option value="dark">Dans les ombres</option>
       <option value="light">Dans les lumières</option>
       <option value="edge">Sur les contours</option>
       <option value="all">Partout</option>
       <option value="none">Nulle part (pinceau seul)</option>
     </select>
-    <label class="r">Étendue<output></output><input type="range" id="extent" min="1" max="100" data-u=" %"></label>
-    <label class="r">Groupes conservés<output></output><input type="range" id="groups" min="1" max="20"></label>
     <div class="row" role="group" aria-label="Pinceau">
-      <button data-brush="1" aria-pressed="false">Ajouter</button>
-      <button data-brush="-1" aria-pressed="false">Effacer</button>
-      <button id="undo" disabled>Annuler</button>
+      <button data-brush="1" aria-pressed="false">Pinceau +</button>
+      <button data-brush="-1" aria-pressed="false">Gomme</button>
     </div>
     <label class="r">Taille du pinceau<output></output><input type="range" id="brush" min="2" max="40" data-u=" %"></label>
+    <label class="r">Étendue<output></output><input type="range" id="extent" min="1" max="100" data-u=" %"></label>
+    <label class="r">Groupes conservés<output></output><input type="range" id="groups" min="1" max="20"></label>
   </section>
 
-  <section>
+  <section data-tab="grille">
     <h2>Grille</h2>
     <label class="r">Espacement<output></output><input type="range" id="pitch" min="0.8" max="8" step="0.1" data-u=" %"></label>
     <label class="r">Diamètre des points<output></output><input type="range" id="size" min="10" max="100" data-u=" %"></label>
-    <label class="r">Taille selon la lumière<output></output><input type="range" id="vary" min="0" max="100" data-u=" %"></label>
     <label class="r">Décalage des blocs<output></output><input type="range" id="shift" min="0" max="50" data-u=" %"></label>
+    <button id="seed" style="width:100%">Autre répartition des blocs</button>
+    <label class="r">Taille selon la lumière<output></output><input type="range" id="vary" min="0" max="100" data-u=" %"></label>
     <label class="r">Position horizontale<output></output><input type="range" id="ox" min="0" max="100" data-u=" %"></label>
     <label class="r">Position verticale<output></output><input type="range" id="oy" min="0" max="100" data-u=" %"></label>
-    <button id="seed" style="width:100%">Autre répartition des blocs</button>
   </section>
 
-  <section>
+  <section data-tab="rendu">
     <h2>Rendu</h2>
-    <select id="blend" aria-label="Mode de fusion" style="width:100%">
+    <label class="c">Photo en noir et blanc<input type="checkbox" id="bw"></label>
+    <select id="blend" aria-label="Mode de fusion">
       <option value="soft-light">Lumière tamisée (référence)</option>
       <option value="overlay">Incrustation</option>
       <option value="color-dodge">Densité couleur -</option>
@@ -89,20 +123,26 @@ p{margin:8px 0 0;color:var(--dim);font-size:13px}
     <label class="r">Remplissage<output></output><input type="range" id="fill" min="0" max="100" data-u=" %"></label>
     <label class="r">Contour<output></output><input type="range" id="stroke" min="0" max="100" data-u=" %"></label>
     <label class="r">Épaisseur du contour<output></output><input type="range" id="width" min="1" max="20" data-u=" %"></label>
-    <label class="c">Couleur<input type="color" id="color"></label>
-    <label class="c">Photo en noir et blanc<input type="checkbox" id="bw"></label>
+    <label class="c">Couleur des points<input type="color" id="color"></label>
+    <button id="reset" style="width:100%">Réglages d'origine</button>
   </section>
 
-  <section>
+  <section data-tab="export">
     <h2>Export</h2>
     <div class="stack">
-      <button class="main" id="png">Image finale (PNG)</button>
+      <button class="main" id="png">Enregistrer l'image</button>
+      <button id="again" class="main" hidden>Toucher pour enregistrer</button>
       <div class="row"><button id="dots">Points seuls (PNG)</button><button id="svg">Points seuls (SVG)</button></div>
     </div>
-    <p>Les points seuls sont exportés en blanc plein, sur deux calques dans le SVG : mets « remplissage » en Lumière tamisée et « contour » en Normal.</p>
+    <p>Les points seuls sont en blanc plein, sur fond transparent. Dans le SVG, mets le calque « remplissage » en Lumière tamisée et laisse « contour » en Normal.</p>
   </section>
-  <section class="row"><button id="compare">Maintenir : original</button><button id="reset">Réglages d'origine</button></section>
 </aside>
+<nav role="tablist" aria-label="Réglages">
+  <button role="tab" data-for="zone" aria-selected="true">Zone</button>
+  <button role="tab" data-for="grille" aria-selected="false">Grille</button>
+  <button role="tab" data-for="rendu" aria-selected="false">Rendu</button>
+  <button role="tab" data-for="export" aria-selected="false">Exporter</button>
+</nav>
 
 <script>
 "use strict";
@@ -110,7 +150,7 @@ const $ = id => document.getElementById(id);
 const DEFAULTS = {zone:"dark",extent:22,groups:2,brush:10,pitch:2.6,size:58,vary:0,shift:33,ox:50,oy:50,
   blend:"soft-light",fill:100,stroke:20,width:6,color:"#ffffff",bw:false};
 const P = {...DEFAULTS};
-const PREVIEW = 1600, ANALYSIS = 480, MAX_SIDE = 12000;
+const PREVIEW = 1600, ANALYSIS = 480, MAX_SIDE = 12000, MAX_PIXELS = 16e6;
 
 let photo = null, name = "image", W = 0, H = 0;      // full-size source
 let base = null, baseKey = "";                       // cached preview-size photo
@@ -217,7 +257,8 @@ function canvas(w, h){ const c = document.createElement("canvas"); c.width = w; 
 
 /* ---------- image loading ---------- */
 function setPhoto(img, w, h, n){
-  const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+  // iPhone Safari refuses canvases above ~16.7 million pixels: shrink very large photos (48 MP) to fit
+  const k = Math.min(1, MAX_SIDE / Math.max(w, h), Math.sqrt(MAX_PIXELS / (w * h)));
   photo = img; W = Math.round(w * k); H = Math.round(h * k); name = n; baseKey = "";
   const s = Math.min(1, ANALYSIS / Math.max(W, H));
   aw = Math.max(1, Math.round(W * s)); ah = Math.max(1, Math.round(H * s));
@@ -267,6 +308,10 @@ for (const id in DEFAULTS) $(id).addEventListener("input", e => {
   P[id] = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
   label(el); update();
 });
+document.querySelectorAll("[data-for]").forEach(t => t.onclick = () => {
+  document.body.dataset.tab = t.dataset.for;
+  document.querySelectorAll("[data-for]").forEach(x => x.setAttribute("aria-selected", x === t));
+});
 $("seed").onclick = () => { seed++; if (!P.shift){ P.shift = DEFAULTS.shift; syncControls(); } update(); };
 $("reset").onclick = () => { Object.assign(P, DEFAULTS); seed = 1; syncControls(); update(); };
 const cmp = on => () => { if (comparing !== on){ comparing = on; update(); } };
@@ -314,13 +359,28 @@ $("undo").onclick = undo;
 addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "z"){ e.preventDefault(); undo(); } });
 
 /* ---------- export ---------- */
-function save(blob, suffix){
-  if (!blob){ $("msg").textContent = "Export impossible : image trop grande pour ce navigateur."; return; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name + suffix; a.click();
+// On a phone, hand the file to the share sheet (Enregistrer l'image / Fichiers); elsewhere, download it.
+const touch = matchMedia("(pointer:coarse)").matches;
+function download(file){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-$("png").onclick = () => { const c = canvas(W, H), x = c.getContext("2d"); drawPhoto(x, W, H); drawDots(x, 1, computeDots(), P.blend); c.toBlob(b => save(b, "-trame.png")); };
-$("dots").onclick = () => { const c = canvas(W, H); drawDots(c.getContext("2d"), 1, computeDots(), "source-over"); c.toBlob(b => save(b, "-points.png")); };
+async function save(blob, suffix){
+  if (!blob){ $("msg").textContent = "Export impossible : image trop grande pour ce navigateur."; return; }
+  const file = new File([blob], name + suffix, {type: blob.type});
+  $("again").hidden = true;
+  if (!(touch && navigator.canShare && navigator.canShare({files: [file]}))) return download(file);
+  try { await navigator.share({files: [file]}); }
+  catch (e){
+    if (e.name === "AbortError") return;
+    // the image took too long to build and the browser no longer counts it as a tap: ask for one more
+    const b = $("again"); b.hidden = false;
+    b.onclick = () => { b.hidden = true; navigator.share({files: [file]}).catch(() => download(file)); };
+  }
+}
+function busy(btn, job){ btn.disabled = true; setTimeout(() => job(() => btn.disabled = false), 30); }
+$("png").onclick = e => busy(e.currentTarget, done => { const c = canvas(W, H), x = c.getContext("2d"); drawPhoto(x, W, H); drawDots(x, 1, computeDots(), P.blend); c.toBlob(b => { done(); save(b, "-trame.jpg"); }, "image/jpeg", 0.95); });
+$("dots").onclick = e => busy(e.currentTarget, done => { const c = canvas(W, H); drawDots(c.getContext("2d"), 1, computeDots(), "source-over"); c.toBlob(b => { done(); save(b, "-points.png"); }); });
 function svgText(){
   const {dots, line} = computeDots(), f = n => +n.toFixed(2);
   const ring = r => dots.map(d => `<circle cx="${f(d.x)}" cy="${f(d.y)}" r="${f(r(d))}"/>`).join("");
@@ -341,6 +401,7 @@ function demo(){
   const d = x.getImageData(0, 0, w, h);
   for (let i = 0; i < d.data.length; i += 4){ const n = (Math.random() - .5) * 26; d.data[i] += n; d.data[i+1] += n; d.data[i+2] += n; }
   x.putImageData(d, 0, 0); setPhoto(c, w, h, "demo");
+  $("msg").textContent = "Exemple : touche « Photo » pour choisir la tienne";
 }
 syncControls(); demo();
 </script>

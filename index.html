@@ -30,8 +30,8 @@ main{grid-area:main;position:relative;display:grid;place-items:center;padding:4p
 main.drop::after{content:"Dépose l'image";position:absolute;inset:12px;display:grid;place-items:center;border:1px dashed var(--text);background:#000b;font-size:18px}
 aside{grid-area:panel;background:var(--panel);border-top:1px solid var(--line);overflow-y:auto;max-height:40dvh;padding:4px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
 body:not([data-tab=zone]) [data-tab=zone],body:not([data-tab=grille]) [data-tab=grille],
-body:not([data-tab=rendu]) [data-tab=rendu],body:not([data-tab=export]) [data-tab=export]{display:none}
-nav{grid-area:tabs;display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
+body:not([data-tab=rendu]) [data-tab=rendu],body:not([data-tab=effet]) [data-tab=effet],body:not([data-tab=export]) [data-tab=export]{display:none}
+nav{grid-area:tabs;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;background:none;color:var(--dim);min-height:50px;font-size:14px}
 nav button[aria-selected=true]{color:var(--text);box-shadow:inset 0 2px 0 var(--on)}
 h1,h2{display:none}
@@ -127,6 +127,19 @@ p{margin:8px 0;color:var(--dim);font-size:13px}
     <button id="reset" style="width:100%">Réglages d'origine</button>
   </section>
 
+  <section data-tab="effet">
+    <h2>Calque couleur</h2>
+    <label class="c">Calque couleur (Couleur plus foncée)<input type="checkbox" id="fx"></label>
+    <select id="fxPos" aria-label="Position du calque">
+      <option value="under">Sous les points</option>
+      <option value="over">Sur les points</option>
+    </select>
+    <label class="c">Couleur du calque<input type="color" id="fxColor"></label>
+    <label class="r">Opacité<output></output><input type="range" id="fxOpacity" min="0" max="100" data-u=" %"></label>
+    <label class="r">Douceur de la transition<output></output><input type="range" id="fxSoft" min="0" max="100" data-u=" %"></label>
+    <p>Comme dans Photoshop : partout où la photo est plus claire que la couleur, elle est remplacée par la couleur. Les zones plus sombres restent intactes.</p>
+  </section>
+
   <section data-tab="export">
     <h2>Export</h2>
     <div class="stack">
@@ -141,6 +154,7 @@ p{margin:8px 0;color:var(--dim);font-size:13px}
   <button role="tab" data-for="zone" aria-selected="true">Zone</button>
   <button role="tab" data-for="grille" aria-selected="false">Grille</button>
   <button role="tab" data-for="rendu" aria-selected="false">Rendu</button>
+  <button role="tab" data-for="effet" aria-selected="false">Couleur</button>
   <button role="tab" data-for="export" aria-selected="false">Exporter</button>
 </nav>
 
@@ -148,7 +162,8 @@ p{margin:8px 0;color:var(--dim);font-size:13px}
 "use strict";
 const $ = id => document.getElementById(id);
 const DEFAULTS = {zone:"dark",extent:22,groups:2,brush:10,pitch:2.6,size:58,vary:0,shift:33,ox:50,oy:50,
-  blend:"soft-light",fill:100,stroke:20,width:6,color:"#ffffff",bw:false};
+  blend:"soft-light",fill:100,stroke:20,width:6,color:"#ffffff",bw:false,
+  fx:false,fxPos:"under",fxColor:"#bbff00",fxOpacity:100,fxSoft:0};
 const P = {...DEFAULTS};
 const PREVIEW = 1600, ANALYSIS = 480, MAX_SIDE = 12000, MAX_PIXELS = 16e6;
 
@@ -226,6 +241,29 @@ function drawPhoto(ctx, w, h){
     ctx.globalCompositeOperation = "source-over";
   }
 }
+// Photoshop "Darker Color" with a flat colour layer: where the pixel's R+G+B is above the colour's,
+// show the colour; elsewhere keep the pixel. Softness turns the hard switch into a ramp.
+function darkerColor(ctx, w, h){
+  const n = parseInt(P.fxColor.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255], S = c[0] + c[1] + c[2];
+  const a = P.fxOpacity / 100, d = P.fxSoft / 100 * 384;
+  if (!a) return;
+  const img = ctx.getImageData(0, 0, w, h), p = img.data;
+  for (let i = 0; i < p.length; i += 4){
+    const s = p[i] + p[i+1] + p[i+2];
+    let t = d ? (s - S) / d + .5 : s > S ? 1 : 0;
+    if (t <= 0) continue;
+    t = Math.min(1, t) * a;
+    p[i] += (c[0] - p[i]) * t; p[i+1] += (c[1] - p[i+1]) * t; p[i+2] += (c[2] - p[i+2]) * t;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+// photo, colour layer and dots in the chosen order
+function compose(ctx, w, h, s){
+  drawPhoto(ctx, w, h);
+  if (P.fx && P.fxPos === "under") darkerColor(ctx, w, h);
+  drawDots(ctx, s, computeDots(), P.blend);
+  if (P.fx && P.fxPos === "over") darkerColor(ctx, w, h);
+}
 function drawDots(ctx, s, {dots, line}, blend){
   ctx.save(); ctx.scale(s, s);
   ctx.globalCompositeOperation = blend; ctx.fillStyle = P.color; ctx.globalAlpha = P.fill / 100;
@@ -245,12 +283,19 @@ function render(){
   if (!photo) return;
   const v = $("view"), s = Math.min(1, PREVIEW / Math.max(W, H)), w = Math.round(W * s), h = Math.round(H * s);
   if (v.width !== w || v.height !== h){ v.width = w; v.height = h; baseKey = ""; }
-  if (baseKey !== "k" + P.bw){
-    base = canvas(w, h); drawPhoto(base.getContext("2d"), w, h); baseKey = "k" + P.bw;
+  // cache the photo, with the colour layer baked in when it sits under the dots
+  const under = P.fx && P.fxPos === "under", key = [P.bw, under && [P.fxColor, P.fxOpacity, P.fxSoft]].join();
+  if (baseKey !== key){
+    const b = canvas(w, h).getContext("2d", {willReadFrequently:true});
+    drawPhoto(b, w, h); if (under) darkerColor(b, w, h);
+    base = b.canvas; baseKey = key;
   }
-  const ctx = v.getContext("2d");
-  ctx.clearRect(0, 0, w, h); ctx.drawImage(base, 0, 0);
-  if (!comparing) drawDots(ctx, s, computeDots(), P.blend);
+  const ctx = v.getContext("2d", {willReadFrequently:true});
+  ctx.clearRect(0, 0, w, h);
+  if (comparing){ drawPhoto(ctx, w, h); return; }
+  ctx.drawImage(base, 0, 0);
+  drawDots(ctx, s, computeDots(), P.blend);
+  if (P.fx && P.fxPos === "over") darkerColor(ctx, w, h);
 }
 function update(){ if (!queued){ queued = true; requestAnimationFrame(render); } }
 function canvas(w, h){ const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
@@ -306,6 +351,8 @@ function label(el){
 for (const id in DEFAULTS) $(id).addEventListener("input", e => {
   const el = e.target;
   P[id] = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
+  // touching any colour-layer setting switches the layer on
+  if (id.startsWith("fx") && id !== "fx" && !P.fx){ P.fx = $("fx").checked = true; }
   label(el); update();
 });
 document.querySelectorAll("[data-for]").forEach(t => t.onclick = () => {
@@ -379,7 +426,7 @@ async function save(blob, suffix){
   }
 }
 function busy(btn, job){ btn.disabled = true; setTimeout(() => job(() => btn.disabled = false), 30); }
-$("png").onclick = e => busy(e.currentTarget, done => { const c = canvas(W, H), x = c.getContext("2d"); drawPhoto(x, W, H); drawDots(x, 1, computeDots(), P.blend); c.toBlob(b => { done(); save(b, "-trame.jpg"); }, "image/jpeg", 0.95); });
+$("png").onclick = e => busy(e.currentTarget, done => { const c = canvas(W, H); compose(c.getContext("2d", {willReadFrequently:true}), W, H, 1); c.toBlob(b => { done(); save(b, "-trame.jpg"); }, "image/jpeg", 0.95); });
 $("dots").onclick = e => busy(e.currentTarget, done => { const c = canvas(W, H); drawDots(c.getContext("2d"), 1, computeDots(), "source-over"); c.toBlob(b => { done(); save(b, "-points.png"); }); });
 function svgText(){
   const {dots, line} = computeDots(), f = n => +n.toFixed(2);
